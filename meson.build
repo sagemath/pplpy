@@ -23,6 +23,8 @@ if ppl_config.found()
     ppl_prefix = run_command(ppl_config, '--version', check: true).stdout().strip()
     if ppl_prefix < '2'
         ppl_cpp_std_override += ['cpp_std=c++11']
+    else
+        ppl_cpp_std_override += ['cpp_std=c++20']
     endif
 else
     ppl_dep = dependency('ppl')
