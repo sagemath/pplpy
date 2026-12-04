@@ -3,7 +3,7 @@ project(
     'c',
     'cpp',
     'cython',
-    version: '0.9.0',
+    version: '0.10.0',
     meson_version: '>=1.3.0',
 )
 
