@@ -341,7 +341,7 @@ cdef class Congruence_System(object):
         return (Congruence_System, (tuple(self),))
 
 
-cdef _wrap_Congruence(PPL_Congruence congruence):
+cdef _wrap_Congruence(const PPL_Congruence& congruence):
     cdef Congruence c = Congruence.__new__(Congruence)
     c.thisptr = new PPL_Congruence(congruence)
     return c

@@ -249,10 +249,13 @@ cdef class Polyhedron(object):
         >>> p.minimized_constraints()
         Constraint_System {x1>=0, x0>=0}
         """
+        # The first call runs the computation under sig_on(); the second
+        # returns a reference to the up-to-date system, so that the only
+        # copy, which allocates, is made outside sig_on().
         sig_on()
-        cdef PPL_Constraint_System cs = self.thisptr.constraints()
+        self.thisptr.constraints()
         sig_off()
-        return _wrap_Constraint_System(cs)
+        return _wrap_Constraint_System(self.thisptr.constraints())
 
     def minimized_constraints(self):
         r"""
@@ -278,9 +281,9 @@ cdef class Polyhedron(object):
         Constraint_System {x1>=0, x0>=0}
         """
         sig_on()
-        cdef PPL_Constraint_System cs = self.thisptr.minimized_constraints()
+        self.thisptr.minimized_constraints()
         sig_off()
-        return _wrap_Constraint_System(cs)
+        return _wrap_Constraint_System(self.thisptr.minimized_constraints())
 
     def generators(self):
         r"""
@@ -307,9 +310,9 @@ cdef class Polyhedron(object):
         Generator_System {point(-1/1, -1/1, 0/1), point(1/1, 1/1, 0/1)}
         """
         sig_on()
-        cdef PPL_Generator_System gs = self.thisptr.generators()
+        self.thisptr.generators()
         sig_off()
-        return _wrap_Generator_System(gs)
+        return _wrap_Generator_System(self.thisptr.generators())
 
     def minimized_generators(self):
         r"""
@@ -336,9 +339,9 @@ cdef class Polyhedron(object):
         Generator_System {point(-1/1, -1/1, 0/1), point(1/1, 1/1, 0/1)}
         """
         sig_on()
-        cdef PPL_Generator_System gs = self.thisptr.minimized_generators()
+        self.thisptr.minimized_generators()
         sig_off()
-        return _wrap_Generator_System(gs)
+        return _wrap_Generator_System(self.thisptr.minimized_generators())
 
     cdef _relation_with_generator(Polyhedron self, Generator g):
         r"""

@@ -1,8 +1,8 @@
 from .linear_algebra cimport *
 
-cdef _wrap_Constraint(PPL_Constraint constraint)
+cdef _wrap_Constraint(const PPL_Constraint& constraint)
 
-cdef _wrap_Constraint_System(PPL_Constraint_System constraint_system)
+cdef _wrap_Constraint_System(const PPL_Constraint_System& constraint_system)
 
 cdef _make_Constraint_from_richcmp(lhs_, rhs_, op)
 

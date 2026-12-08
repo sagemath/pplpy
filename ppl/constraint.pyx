@@ -1240,7 +1240,7 @@ cdef _make_Constraint_from_richcmp(lhs_, rhs_, op):
         assert(False)
 
 
-cdef _wrap_Constraint(PPL_Constraint constraint):
+cdef _wrap_Constraint(const PPL_Constraint& constraint):
     """
     Wrap a C++ ``PPL_Constraint`` into a Cython ``Constraint``.
     """
@@ -1249,7 +1249,7 @@ cdef _wrap_Constraint(PPL_Constraint constraint):
     return c
 
 
-cdef _wrap_Constraint_System(PPL_Constraint_System constraint_system):
+cdef _wrap_Constraint_System(const PPL_Constraint_System& constraint_system):
     """
     Wrap a C++ ``PPL_Constraint_System`` into a Cython ``Constraint_System``.
     """

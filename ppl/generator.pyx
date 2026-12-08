@@ -1037,16 +1037,16 @@ cdef PPL_GeneratorType_str(PPL_GeneratorType t):
     else:
         raise RuntimeError
 
-cdef _wrap_Generator(PPL_Generator generator):
+cdef _wrap_Generator(const PPL_Generator& generator):
     """
     Wrap a C++ ``PPL_Generator`` into a Cython ``Generator``.
     """
-    cdef Generator g = Generator(True)
+    cdef Generator g = Generator.__new__(Generator, True)
     g.thisptr = new PPL_Generator(generator)
     return g
 
 
-cdef _wrap_Generator_System(PPL_Generator_System generator_system):
+cdef _wrap_Generator_System(const PPL_Generator_System& generator_system):
     """
     Wrap a C++ ``PPL_Generator_System`` into a Cython ``Generator_System``.
     """

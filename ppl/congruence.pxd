@@ -1,6 +1,6 @@
 from .ppl_decl cimport *
 
-cdef _wrap_Congruence(PPL_Congruence)
+cdef _wrap_Congruence(const PPL_Congruence& congruence)
 
 cdef class Congruence(object):
     cdef PPL_Congruence *thisptr
