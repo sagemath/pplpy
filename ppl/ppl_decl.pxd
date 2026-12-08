@@ -10,6 +10,8 @@ cdef extern from "gmp.h":
     ctypedef const __mpz_struct *mpz_srcptr
 
     void mpz_init(mpz_t)
+    int mpz_fits_slong_p(mpz_srcptr)
+    long mpz_get_si(mpz_srcptr)
 
 cdef extern from "gmpxx.h":
     # gmp integer
