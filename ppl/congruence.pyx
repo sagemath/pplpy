@@ -8,6 +8,8 @@
 #*****************************************************************************
 
 from cython.operator cimport dereference as deref
+from cpython.ref cimport Py_INCREF
+from cpython.tuple cimport PyTuple_New, PyTuple_SET_ITEM
 
 from gmpy2 cimport GMPy_MPZ_From_mpz, mpz, import_gmpy2
 
@@ -126,12 +128,15 @@ cdef class Congruence(object):
         >>> c.coefficients()
         (mpz(1), mpz(2), mpz(0), mpz(1))
         """
-        cdef int d = self.space_dimension()
-        cdef int i
-        coeffs = []
-        for i in range(0, d):
-            coeffs.append(GMPy_MPZ_From_mpz(self.thisptr.coefficient(PPL_Variable(i)).get_mpz_t()))
-        return tuple(coeffs)
+        cdef Py_ssize_t d = self.thisptr.space_dimension()
+        cdef Py_ssize_t i
+        cdef tuple t = PyTuple_New(d)
+        cdef object z
+        for i in range(d):
+            z = GMPy_MPZ_From_mpz(self.thisptr.coefficient(PPL_Variable(i)).get_mpz_t())
+            Py_INCREF(z)
+            PyTuple_SET_ITEM(t, i, z)
+        return t
 
     def modulus(self):
         r"""

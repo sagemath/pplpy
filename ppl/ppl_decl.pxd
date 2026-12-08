@@ -86,9 +86,9 @@ cdef extern from "ppl.hh" namespace "Parma_Polyhedra_Library":
         PPL_dimension_type max_space_dimension()
         PPL_dimension_type space_dimension()
         void set_space_dimension(PPL_dimension_type d)
-        PPL_Coefficient coefficient(PPL_Variable v)
+        const PPL_Coefficient& coefficient(PPL_Variable v)
         void set_coefficient(PPL_Variable v, PPL_Coefficient)
-        PPL_Coefficient inhomogeneous_term()
+        const PPL_Coefficient& inhomogeneous_term()
         void set_inhomogeneous_term(PPL_Coefficient n)
         void linear_combine(const PPL_Linear_Expression& y, PPL_Variable v)
         void linear_combine(const PPL_Linear_Expression& y, PPL_Coefficient c1, PPL_Coefficient c2)
@@ -126,8 +126,8 @@ cdef extern from "ppl.hh" namespace "Parma_Polyhedra_Library":
         bint is_inequality()
         bint is_nonstrict_inequality()
         bint is_strict_inequality()
-        PPL_Coefficient coefficient(PPL_Variable v)
-        PPL_Coefficient inhomogeneous_term()
+        const PPL_Coefficient& coefficient(PPL_Variable v)
+        const PPL_Coefficient& inhomogeneous_term()
         bint is_tautological()
         bint is_inconsistent()
         bint is_equivalent_to(PPL_Constraint &y)
@@ -144,8 +144,8 @@ cdef extern from "ppl.hh" namespace "Parma_Polyhedra_Library":
         bint is_line_or_ray()
         bint is_point()
         bint is_closure_point()
-        PPL_Coefficient coefficient(PPL_Variable v)
-        PPL_Coefficient divisor() except +
+        const PPL_Coefficient& coefficient(PPL_Variable v)
+        const PPL_Coefficient& divisor() except +
         bint is_equivalent_to(PPL_Generator &y)
         void ascii_dump()
         void permute_space_dimensions(const cppvector[PPL_Variable]& cycle) except +ValueError
@@ -156,9 +156,9 @@ cdef extern from "ppl.hh" namespace "Parma_Polyhedra_Library":
         PPL_Congruence(const PPL_Constraint &c) except +ValueError
         PPL_dimension_type space_dimension()
         # NOTE: curiously, this can raise an error (behavior different from Linear_Expression)
-        PPL_Coefficient coefficient(PPL_Variable v) except +ValueError
-        PPL_Coefficient inhomogeneous_term()
-        PPL_Coefficient modulus()
+        const PPL_Coefficient& coefficient(PPL_Variable v) except +ValueError
+        const PPL_Coefficient& inhomogeneous_term()
+        const PPL_Coefficient& modulus()
         void set_modulus(PPL_Coefficient& m)
         void scale(PPL_Coefficient& m)
         bint is_tautological()
