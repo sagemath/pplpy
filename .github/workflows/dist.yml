@@ -65,7 +65,7 @@ jobs:
           python-version: "3.15"
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         with:
           output-dir: wheelhouse
 
