@@ -363,7 +363,7 @@ cdef extern from "ppl.hh" namespace "Parma_Polyhedra_Library":
         PPL_MIP_Problem_Status solve()
         void evaluate_objective_function(PPL_Generator evaluating_point, PPL_Coefficient &num, PPL_Coefficient &den) except +ValueError
         PPL_Generator& feasible_point()
-        PPL_Generator optimizing_point() except +ValueError
+        const PPL_Generator& optimizing_point() except +ValueError
         void optimal_value(PPL_Coefficient &num, PPL_Coefficient &den) except +ValueError
         PPL_MIP_Problem_Control_Parameter_Value get_control_parameter(PPL_MIP_Problem_Control_Parameter_Name name)
         void set_control_parameter(PPL_MIP_Problem_Control_Parameter_Value value)

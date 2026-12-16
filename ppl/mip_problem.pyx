@@ -634,10 +634,9 @@ cdef class MIP_Problem(object):
         >>> m.optimizing_point()
         point(10/3, 0/3)
         """
-        cdef PPL_Generator *g
         sig_on()
         try:
-            g = new PPL_Generator(self.thisptr[0].optimizing_point())
+            self.thisptr[0].optimizing_point()
         finally:
             sig_off()
-        return _wrap_Generator(g[0])
+        return _wrap_Generator(self.thisptr[0].optimizing_point())
