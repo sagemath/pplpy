@@ -20,7 +20,10 @@
 
 from gmpy2 cimport GMPy_MPZ_From_mpz, import_gmpy2
 from cython.operator cimport dereference as deref
-from .linear_algebra cimport PPL_Coefficient_from_pyobject
+from cpython.ref cimport Py_INCREF
+from cpython.tuple cimport PyTuple_New, PyTuple_SET_ITEM
+from cysignals.signals cimport sig_check
+from .linear_algebra cimport PPL_Coefficient_from_pyobject, PPL_Coefficient_to_int
 
 
 # PPL can use floating-point arithmetic to compute integers
@@ -33,6 +36,23 @@ import_gmpy2()
 
 # but with PPL's rounding the gsl will be very unhappy; must turn off!
 restore_pre_PPL_rounding()
+
+
+cdef tuple _generator_int_coefficients(const PPL_Generator* g, Py_ssize_t n):
+    # the coefficients of g as Python ints, padded with zeros to length n
+    cdef Py_ssize_t i
+    cdef Py_ssize_t d = g.space_dimension()
+    cdef tuple t = PyTuple_New(n)
+    cdef object z
+    for i in range(n):
+        if i < d:
+            z = PPL_Coefficient_to_int(g.coefficient(PPL_Variable(i)))
+        else:
+            z = 0
+        Py_INCREF(z)
+        PyTuple_SET_ITEM(t, i, z)
+    return t
+
 
 ####################################################
 cdef class Generator(object):
@@ -557,12 +577,46 @@ cdef class Generator(object):
             >>> p.coefficients()
             (mpz(3), mpz(5))
         """
-        cdef int d = self.space_dimension()
-        cdef int i
-        coeffs = []
-        for i in range(0, d):
-            coeffs.append(GMPy_MPZ_From_mpz(self.thisptr.coefficient(PPL_Variable(i)).get_mpz_t()))
-        return tuple(coeffs)
+        cdef Py_ssize_t d = self.thisptr.space_dimension()
+        cdef Py_ssize_t i
+        cdef tuple t = PyTuple_New(d)
+        cdef object z
+        for i in range(d):
+            z = GMPy_MPZ_From_mpz(self.thisptr.coefficient(PPL_Variable(i)).get_mpz_t())
+            Py_INCREF(z)
+            PyTuple_SET_ITEM(t, i, z)
+        return t
+
+    def int_coefficients(self, dimension=None):
+        """
+        Return the coefficients of the generator as Python integers.
+
+        Unlike :meth:`coefficients`, no ``mpz`` object is created for a
+        coefficient that fits a C ``long``.
+
+        INPUT:
+
+        - ``dimension`` -- (optional) the length of the output, at least the
+          space dimension of ``self``; the coefficients beyond it are zero
+
+        OUTPUT:
+
+        A tuple of Python integers.
+
+        Examples:
+
+            >>> from ppl import Variable, point
+            >>> x = Variable(0);  y = Variable(1)
+            >>> point(3*x+5*y+1, 2).int_coefficients()
+            (3, 5)
+            >>> point(3*x, 2).int_coefficients(3)
+            (3, 0, 0)
+        """
+        cdef Py_ssize_t d = self.thisptr.space_dimension()
+        cdef Py_ssize_t n = d if dimension is None else dimension
+        if n < d:
+            raise ValueError('dimension {} smaller than the space dimension {}'.format(n, d))
+        return _generator_int_coefficients(self.thisptr, n)
 
     def divisor(self):
         """
@@ -940,6 +994,51 @@ cdef class Generator_System(object):
         finally:
             del gsi_ptr
 
+    def int_rows(self):
+        r"""
+        Return the generators of the system as a list of triples
+        ``(type, coefficients, divisor)``.
+
+        ``type`` is the string of :meth:`Generator.type`, ``coefficients``
+        the tuple of the coefficients as Python integers, of length the
+        space dimension of the system, and ``divisor`` the divisor of a
+        point or a closure point as a Python integer, ``None`` for a line or
+        a ray. One call replaces a loop over the system that creates one
+        :class:`Generator` per row and one ``mpz`` object per coefficient.
+
+        Examples:
+
+        >>> from ppl import Generator_System, Variable, point, ray, line
+        >>> x = Variable(0)
+        >>> y = Variable(1)
+        >>> gs = Generator_System(point(2*x, 3))
+        >>> gs.insert(ray(x - y))
+        >>> gs.insert(line(y))
+        >>> gs.int_rows()
+        [('point', (2, 0), 3), ('ray', (1, -1), None), ('line', (0, 1), None)]
+        """
+        cdef Py_ssize_t n = self.thisptr.space_dimension()
+        cdef const PPL_Generator* g
+        cdef PPL_GeneratorType t
+        cdef object div
+        cdef list ans = []
+        cdef PPL_gs_iterator *gsi_ptr = new PPL_gs_iterator(self.thisptr[0].begin())
+        try:
+            while gsi_ptr[0] != self.thisptr[0].end():
+                sig_check()
+                g = &deref(gsi_ptr[0])
+                t = g.type()
+                if t == POINT or t == CLOSURE_POINT:
+                    div = PPL_Coefficient_to_int(g.divisor())
+                else:
+                    div = None
+                ans.append((PPL_GeneratorType_str(t),
+                            _generator_int_coefficients(g, n), div))
+                gsi_ptr[0].inc(1)
+        finally:
+            del gsi_ptr
+        return ans
+
     def __getitem__(self, int k):
         """
         Return the ``k``-th generator.
@@ -1032,16 +1131,16 @@ cdef PPL_GeneratorType_str(PPL_GeneratorType t):
     else:
         raise RuntimeError
 
-cdef _wrap_Generator(PPL_Generator generator):
+cdef _wrap_Generator(const PPL_Generator& generator):
     """
     Wrap a C++ ``PPL_Generator`` into a Cython ``Generator``.
     """
-    cdef Generator g = Generator(True)
+    cdef Generator g = Generator.__new__(Generator, True)
     g.thisptr = new PPL_Generator(generator)
     return g
 
 
-cdef _wrap_Generator_System(PPL_Generator_System generator_system):
+cdef _wrap_Generator_System(const PPL_Generator_System& generator_system):
     """
     Wrap a C++ ``PPL_Generator_System`` into a Cython ``Generator_System``.
     """

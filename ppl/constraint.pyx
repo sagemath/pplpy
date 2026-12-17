@@ -21,8 +21,13 @@
 from gmpy2 cimport GMPy_MPZ_From_mpz, import_gmpy2
 from cython.operator cimport dereference as deref
 from cpython.object cimport Py_LT, Py_LE, Py_EQ, Py_NE, Py_GT, Py_GE
+from cpython.ref cimport Py_INCREF
+from cpython.tuple cimport PyTuple_New, PyTuple_SET_ITEM
+
+from cysignals.signals cimport sig_check
 
 from .congruence cimport Congruence
+from .linear_algebra cimport PPL_Coefficient_to_int
 
 # PPL can use floating-point arithmetic to compute integers
 cdef extern from "ppl.hh" namespace "Parma_Polyhedra_Library":
@@ -38,6 +43,33 @@ restore_pre_PPL_rounding()
 
 def _dummy():
     raise ValueError
+
+
+cdef tuple _constraint_int_coefficients(const PPL_Constraint* c, Py_ssize_t n):
+    # the coefficients of c as Python ints, padded with zeros to length n
+    cdef Py_ssize_t i
+    cdef Py_ssize_t d = c.space_dimension()
+    cdef tuple t = PyTuple_New(n)
+    cdef object z
+    for i in range(n):
+        if i < d:
+            z = PPL_Coefficient_to_int(c.coefficient(PPL_Variable(i)))
+        else:
+            z = 0
+        Py_INCREF(z)
+        PyTuple_SET_ITEM(t, i, z)
+    return t
+
+
+cdef str _constraint_type_str(PPL_ConstraintType t):
+    if t == EQUALITY:
+        return 'equality'
+    elif t == NONSTRICT_INEQUALITY:
+        return 'nonstrict_inequality'
+    elif t == STRICT_INEQUALITY:
+        return 'strict_inequality'
+    else:
+        raise RuntimeError
 
 
 cdef class Constraint(object):
@@ -204,15 +236,7 @@ cdef class Constraint(object):
             >>> (x>0).type()
             'strict_inequality'
         """
-        t = self.thisptr.type()
-        if t == EQUALITY:
-            return 'equality'
-        elif t == NONSTRICT_INEQUALITY:
-            return 'nonstrict_inequality'
-        elif t == STRICT_INEQUALITY:
-            return 'strict_inequality'
-        else:
-            raise RuntimeError
+        return _constraint_type_str(self.thisptr.type())
 
     def is_equality(self):
         r"""
@@ -349,12 +373,46 @@ cdef class Constraint(object):
         >>> ineq.coefficients()
         (mpz(3), mpz(5))
         """
-        cdef int d = self.space_dimension()
-        cdef int i
-        coeffs = []
-        for i in range(0, d):
-            coeffs.append(GMPy_MPZ_From_mpz(self.thisptr.coefficient(PPL_Variable(i)).get_mpz_t()))
-        return tuple(coeffs)
+        cdef Py_ssize_t d = self.thisptr.space_dimension()
+        cdef Py_ssize_t i
+        cdef tuple t = PyTuple_New(d)
+        cdef object z
+        for i in range(d):
+            z = GMPy_MPZ_From_mpz(self.thisptr.coefficient(PPL_Variable(i)).get_mpz_t())
+            Py_INCREF(z)
+            PyTuple_SET_ITEM(t, i, z)
+        return t
+
+    def int_coefficients(self, dimension=None):
+        """
+        Return the coefficients of the constraint as Python integers.
+
+        Unlike :meth:`coefficients`, no ``mpz`` object is created for a
+        coefficient that fits a C ``long``.
+
+        INPUT:
+
+        - ``dimension`` -- (optional) the length of the output, at least the
+          space dimension of ``self``; the coefficients beyond it are zero
+
+        OUTPUT:
+
+        A tuple of Python integers.
+
+        Examples:
+
+        >>> from ppl import Variable
+        >>> x = Variable(0);  y = Variable(1)
+        >>> (3*x+5*y+1 == 2).int_coefficients()
+        (3, 5)
+        >>> (3*x >= 1).int_coefficients(3)
+        (3, 0, 0)
+        """
+        cdef Py_ssize_t d = self.thisptr.space_dimension()
+        cdef Py_ssize_t n = d if dimension is None else dimension
+        if n < d:
+            raise ValueError('dimension {} smaller than the space dimension {}'.format(n, d))
+        return _constraint_int_coefficients(self.thisptr, n)
 
     def inhomogeneous_term(self):
         """
@@ -907,6 +965,43 @@ cdef class Constraint_System(object):
         finally:
             del csi_ptr
 
+    def int_rows(self):
+        r"""
+        Return the constraints of the system as a list of triples
+        ``(type, coefficients, inhomogeneous_term)``.
+
+        ``type`` is the string of :meth:`Constraint.type`, ``coefficients``
+        the tuple of the coefficients as Python integers, of length the
+        space dimension of the system, and ``inhomogeneous_term`` a Python
+        integer. One call replaces a loop over the system that creates one
+        :class:`Constraint` per row and one ``mpz`` object per coefficient.
+
+        Examples:
+
+        >>> from ppl import Constraint_System, Variable
+        >>> x = Variable(0)
+        >>> y = Variable(1)
+        >>> cs = Constraint_System(3*x >= 1)
+        >>> cs.insert(x - 2*y == 0)
+        >>> cs.int_rows()
+        [('nonstrict_inequality', (3, 0), -1), ('equality', (1, -2), 0)]
+        """
+        cdef Py_ssize_t n = self.thisptr.space_dimension()
+        cdef const PPL_Constraint* c
+        cdef list ans = []
+        cdef PPL_Constraint_System_iterator *csi_ptr = new PPL_Constraint_System_iterator(self.thisptr[0].begin())
+        try:
+            while csi_ptr[0] != self.thisptr[0].end():
+                sig_check()
+                c = &deref(csi_ptr[0])
+                ans.append((_constraint_type_str(c.type()),
+                            _constraint_int_coefficients(c, n),
+                            PPL_Coefficient_to_int(c.inhomogeneous_term())))
+                csi_ptr[0].inc(1)
+        finally:
+            del csi_ptr
+        return ans
+
     def __getitem__(self, int k):
         """
         Return the k-th constraint.
@@ -1235,7 +1330,7 @@ cdef _make_Constraint_from_richcmp(lhs_, rhs_, op):
         assert(False)
 
 
-cdef _wrap_Constraint(PPL_Constraint constraint):
+cdef _wrap_Constraint(const PPL_Constraint& constraint):
     """
     Wrap a C++ ``PPL_Constraint`` into a Cython ``Constraint``.
     """
@@ -1244,7 +1339,7 @@ cdef _wrap_Constraint(PPL_Constraint constraint):
     return c
 
 
-cdef _wrap_Constraint_System(PPL_Constraint_System constraint_system):
+cdef _wrap_Constraint_System(const PPL_Constraint_System& constraint_system):
     """
     Wrap a C++ ``PPL_Constraint_System`` into a Cython ``Constraint_System``.
     """

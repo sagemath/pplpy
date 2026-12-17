@@ -19,6 +19,8 @@
 #*****************************************************************************
 
 cimport cython
+from cpython.ref cimport Py_INCREF
+from cpython.tuple cimport PyTuple_New, PyTuple_SET_ITEM
 
 from gmpy2 cimport import_gmpy2, mpz, GMPy_MPZ_From_mpz, MPZ_Check
 from .constraint cimport _make_Constraint_from_richcmp
@@ -857,12 +859,15 @@ cdef class Linear_Expression(object):
         >>> e.coefficients()
         (mpz(3), mpz(5))
         """
-        cdef int d = self.space_dimension()
-        cdef int i
-        cdef list coeffs = [None]*d
+        cdef Py_ssize_t d = self.thisptr.space_dimension()
+        cdef Py_ssize_t i
+        cdef tuple t = PyTuple_New(d)
+        cdef object z
         for i in range(d):
-            coeffs[i] = GMPy_MPZ_From_mpz(self.thisptr.coefficient(PPL_Variable(i)).get_mpz_t())
-        return tuple(coeffs)
+            z = GMPy_MPZ_From_mpz(self.thisptr.coefficient(PPL_Variable(i)).get_mpz_t())
+            Py_INCREF(z)
+            PyTuple_SET_ITEM(t, i, z)
+        return t
 
     def set_coefficient(self, i, v):
         """
