@@ -52,6 +52,8 @@ extensions = {
 }
 
 foreach ext_name, pyx_file : extensions
+    # Keep Cython's package-relative traceback filenames usable after install.
+    py.install_sources(pyx_file, subdir: 'ppl')
     py.extension_module(
         ext_name,
         pyx_file,
